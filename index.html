@@ -1,0 +1,190 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Türkiye Tır Simülatörü</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17212b;color:white;font-family:Arial;text-align:center}
+header{background:#101820;padding:15px;font-size:21px;font-weight:bold}
+#game{height:52vh;min-height:320px;position:relative;overflow:hidden;
+background:linear-gradient(#73c7ef 0 54%,#718d51 54% 67%,#444 67%)}
+.factory{position:absolute;top:24%;left:5%;font-size:65px}
+.flag{position:absolute;top:10px;right:15px;font-size:38px}
+.sign{position:absolute;top:48%;right:5%;background:#08623b;padding:10px;border-radius:5px}
+.road{position:absolute;bottom:0;width:100%;height:33%;background:#444}
+.line{position:absolute;bottom:15%;width:100%;border-top:5px dashed white}
+.truck{position:absolute;bottom:18%;left:40%;font-size:75px;transition:left .15s}
+.panel{background:#263746;margin:9px;padding:12px;border-radius:12px}
+button,select{border:0;border-radius:9px;padding:13px;background:#1767a5;color:white;font-size:15px}
+button:active{background:#48a9ed}
+select{margin:8px;max-width:95%}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px}
+#load{display:none}
+.stats{background:#101820;padding:12px}
+</style>
+</head>
+<body>
+<header>🇹🇷 TÜRKİYE TIR SİMÜLATÖRÜ</header>
+
+<div id="game">
+<div class="factory">🏭</div>
+<div class="flag">🇹🇷</div>
+<div class="sign">ANKARA</div>
+<div class="road"></div>
+<div class="line"></div>
+<div class="truck" id="truck">🚛</div>
+</div>
+
+<div class="stats">
+HIZ: <b id="speed">0</b> KM/S
+<br>💰 BAKİYE: <b id="money">50000</b> TL
+</div>
+
+<div class="panel">
+<h3>🗺️ SEFER SEÇ</h3>
+<select id="city"></select>
+</div>
+
+<div class="panel">
+<h3>🏭 ANKARA FABRİKASI</h3>
+<button onclick="showLoads()">YÜK SEÇ</button>
+<div id="load">
+<br>
+<select id="cargo">
+<option value="1000">Paletli yük - 1.000 TL</option>
+<option value="2500">Tekstil - 2.500 TL</option>
+<option value="4000">Çimento - 4.000 TL</option>
+<option value="5500">Mobilya - 5.500 TL</option>
+<option value="7500">Demir - 7.500 TL</option>
+<option value="10000">Soğuk gıda - 10.000 TL</option>
+</select>
+<br>
+<button onclick="takeLoad()">YÜKÜ AL</button>
+<p id="cargoInfo">Henüz yük alınmadı.</p>
+</div>
+</div>
+
+<div class="controls">
+<button onclick="steer(-1)">⬅️ SOL</button>
+<button id="gas">🚀 GAZ</button>
+<button onclick="steer(1)">SAĞ ➡️</button>
+<button id="brake">🛑 FREN</button>
+<button onclick="lights()">💡 FARLAR</button>
+<button onclick="deliver()">📦 TESLİM</button>
+</div>
+
+<div class="panel">
+<button onclick="resetGame()">🔄 YENİDEN BAŞLAT</button>
+</div>
+
+<script>
+const cities=[
+"Adana","Adıyaman","Afyonkarahisar","Ağrı","Amasya",
+"Ankara","Antalya","Artvin","Aydın","Balıkesir",
+"Bilecik","Bingöl","Bitlis","Bolu","Burdur",
+"Bursa","Çanakkale","Çankırı","Çorum","Denizli",
+"Diyarbakır","Edirne","Elazığ","Erzincan","Erzurum",
+"Eskişehir","Gaziantep","Giresun","Gümüşhane","Hakkari",
+"Hatay","Isparta","Mersin","İstanbul","İzmir",
+"Kars","Kastamonu","Kayseri","Kırklareli","Kırşehir",
+"Kocaeli","Konya","Kütahya","Malatya","Manisa",
+"Kahramanmaraş","Mardin","Muğla","Muş","Nevşehir",
+"Niğde","Ordu","Rize","Sakarya","Samsun",
+"Siirt","Sinop","Sivas","Tekirdağ","Tokat",
+"Trabzon","Tunceli","Şanlıurfa","Uşak","Van",
+"Yozgat","Zonguldak","Aksaray","Bayburt","Karaman",
+"Kırıkkale","Batman","Şırnak","Bartın","Ardahan",
+"Iğdır","Yalova","Karabük","Kilis","Osmaniye",
+"Düzce"
+];
+const citySelect=document.getElementById("city");
+cities.forEach(c=>{
+let o=document.createElement("option");
+o.textContent=c;
+citySelect.appendChild(o);
+});
+
+let speed=0,money=50000,position=40,cargo=0,loaded=false;
+let gasTimer=null,brakeTimer=null;
+const truck=document.getElementById("truck");
+
+function update(){
+document.getElementById("speed").textContent=speed;
+document.getElementById("money").textContent=money;
+truck.style.left=position+"%";
+}
+function steer(n){
+position=Math.max(5,Math.min(85,position+n*5));
+update();
+}
+function startGas(){
+if(gasTimer)return;
+gasTimer=setInterval(()=>{
+speed=Math.min(120,speed+2);
+update();
+},150);
+}
+function stopGas(){
+clearInterval(gasTimer);gasTimer=null;
+}
+function startBrake(){
+if(brakeTimer)return;
+brakeTimer=setInterval(()=>{
+speed=Math.max(0,speed-5);
+update();
+},100);
+}
+function stopBrake(){
+clearInterval(brakeTimer);brakeTimer=null;
+}
+let gasButton=document.getElementById("gas");
+let brakeButton=document.getElementById("brake");
+
+gasButton.addEventListener("pointerdown",startGas);
+gasButton.addEventListener("pointerup",stopGas);
+gasButton.addEventListener("pointerleave",stopGas);
+gasButton.addEventListener("pointercancel",stopGas);
+
+brakeButton.addEventListener("pointerdown",startBrake);
+brakeButton.addEventListener("pointerup",stopBrake);
+brakeButton.addEventListener("pointerleave",stopBrake);
+brakeButton.addEventListener("pointercancel",stopBrake);
+
+function showLoads(){
+document.getElementById("load").style.display="block";
+}
+function takeLoad(){
+if(loaded){alert("Zaten yükün var!");return;}
+cargo=Number(document.getElementById("cargo").value);
+loaded=true;
+document.getElementById("cargoInfo").textContent=
+"Yük alındı! Hedef: "+citySelect.value;
+alert("Yük başarıyla alındı!");
+}
+function deliver(){
+if(!loaded){alert("Önce yük almalısın!");return;}
+if(speed>0){alert("Önce tırı durdur!");return;}
+money+=cargo;
+loaded=false;
+cargo=0;
+document.getElementById("cargoInfo").textContent="Teslimat tamamlandı!";
+update();
+alert("Teslimat tamamlandı! Paran hesabına eklendi.");
+}
+function lights(){
+alert("Farlar açıldı! 💡");
+}
+function resetGame(){
+stopGas();stopBrake();
+speed=0;position=40;cargo=0;loaded=false;
+document.getElementById("cargoInfo").textContent="Henüz yük alınmadı.";
+document.getElementById("load").style.display="none";
+update();
+}
+update();
+</script>
+</body>
+</html>
