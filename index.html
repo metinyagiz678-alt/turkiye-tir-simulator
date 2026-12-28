@@ -258,33 +258,104 @@ holdButton("left",()=>steering=-1,()=>{if(steering===-1)steering=0;});
 holdButton("right",()=>steering=1,()=>{if(steering===1)steering=0;});
 holdButton("steer",()=>steering=steering===0?1:0,()=>steering=0);
 
-// Animasyon
-const clock=new THREE.Clock();
-function animate(){
- requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.04);
 
- let gas=gasPressed||keys["w"]||keys["arrowup"];
- let brake=brakePressed||keys["s"]||keys["arrowdown"];
- let left=keys["a"]||keys["arrowleft"];
- let right=keys["d"]||keys["arrowright"];
- let steer=(left?-1:0)+(right?1:0);
- if(!steer)steer=steering;
+// GELİŞTİRİLMİŞ SÜRÜŞ SİSTEMİ
+const clock = new THREE.Clock();
 
- if(engineOn){
-  if(gas&&gear!==0)speed+= (gear===2?-1:1)*12*dt;
-  else speed*=Math.pow(.985,dt*60);
-  if(brake)speed*=Math.pow(.90,dt*60);
- }else speed*=Math.pow(.90,dt*60);
+function animate() {
+  requestAnimationFrame(animate);
 
- speed=THREE.MathUtils.clamp(speed,-12,35);
- if(gear===0)speed*=.9;
- truck.position.z-=speed*dt;
- truck.position.x+=steer*dt*(1+Math.abs(speed)*.035);
- truck.position.x=THREE.MathUtils.clamp(truck.position.x,1.5,8.5);
- wheel.rotation.z=-steer*.45;
- trailerPivot.rotation.y=THREE.MathUtils.lerp(trailerPivot.rotation.y,-steer*.12,.04);
- wheels.forEach(w=>w.rotation.x+=speed*dt*1.8);
+  const dt = Math.min(clock.getDelta(), 0.04);
+
+  const gas = gasPressed || keys["w"] || keys["arrowup"];
+  const brake = brakePressed || keys["s"] || keys["arrowdown"];
+
+  let steer = steering;
+  if (keys["a"] || keys["arrowleft"]) steer = -1;
+  if (keys["d"] || keys["arrowright"]) steer = 1;
+
+  // Motor ve gaz
+  if (engineOn && gear !== 0) {
+    if (gas) {
+      speed += (gear === 2 ? -1 : 1) * 18 * dt;
+    } else {
+      speed *= Math.pow(0.99, dt * 60);
+    }
+  } else {
+    speed *= Math.pow(0.94, dt * 60);
+  }
+
+  if (brake) speed *= Math.pow(0.80, dt * 60);
+
+  speed = THREE.MathUtils.clamp(speed, -12, 40);
+
+  // Tır hareketi
+  const direction = speed >= 0 ? -1 : 1;
+  truck.position.z += direction * Math.abs(speed) * dt;
+
+  truck.position.x += steer * Math.abs(speed) * 0.035 * dt;
+  truck.position.x = THREE.MathUtils.clamp(truck.position.x, -8, 8);
+
+  // Direksiyon ve tekerlekler
+  wheel.rotation.z = -steer * 0.5;
+
+  wheels.forEach(w => {
+    w.rotation.x += speed * dt * 1.8;
+  });
+
+  // Römork
+  trailerPivot.rotation.y = THREE.MathUtils.lerp(
+    trailerPivot.rotation.y,
+    -steer * 0.12,
+    0.06
+  );
+
+  // Silecekler
+  wipers.forEach((p, i) => {
+    p.rotation.y = wipersOn
+      ? Math.sin(performance.now() * 0.008) * 0.45
+      : THREE.MathUtils.lerp(p.rotation.y, 0, 0.08);
+  });
+
+  // Kamera
+  if (cameraMode === 0) {
+    camera.position.lerp(
+      new THREE.Vector3(
+        truck.position.x,
+        5,
+        truck.position.z + 9
+      ), 0.12
+    );
+    camera.lookAt(
+      truck.position.x,
+      1.5,
+      truck.position.z - 12
+    );
+  } else {
+    camera.position.lerp(
+      new THREE.Vector3(
+        truck.position.x,
+        2.5,
+        truck.position.z - 0.5
+      ), 0.15
+    );
+    camera.lookAt(
+      truck.position.x,
+      2.2,
+      truck.position.z - 18
+    );
+  }
+
+  // Gösterge paneli
+  document.getElementById("speed").innerText =
+    Math.round(Math.abs(speed) * 3.6) + " km/s";
+
+  document.getElementById("rpm").innerText =
+    engineOn ? Math.round(700 + Math.abs(speed) * 65) : 0;
+
+  renderer.render(scene, camera);
+}
+
 
  // Silecek animasyonu
  wipers.forEach((p,i)=>{
