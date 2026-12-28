@@ -3,23 +3,24 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Türkiye Tır Simülatörü 3D</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;font-family:Arial;background:#87ceeb}
 #game{position:fixed;inset:0}
-#hud{position:absolute;top:12px;left:12px;background:#111c;color:white;padding:12px;border-radius:12px;z-index:2;font-weight:bold}
+#hud{position:absolute;top:12px;left:12px;background:#111c;color:white;padding:12px;border-radius:12px;z-index:2;font-weight:bold;line-height:1.7}
 button{border:0;border-radius:12px;padding:14px;background:#182333;color:white;font-size:20px;font-weight:bold;touch-action:none}
 #camera{position:absolute;right:12px;top:12px;z-index:3;background:white;color:#111;font-size:15px}
 #controls{position:absolute;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:0 15px;z-index:3}
 .group{display:flex;gap:10px;align-items:end}
 .control{width:65px;height:65px;border-radius:50%}
+#error{position:absolute;top:50%;left:10px;right:10px;text-align:center;color:white;background:#900;padding:15px;display:none;z-index:10}
 </style>
 </head>
 <body>
 <div id="game"></div>
-<div id="hud">🇹🇷 TÜRKİYE TIR SİMÜLATÖRÜ<br>Hız: <span id="speed">0</span> km/s</div>
+<div id="hud">🇹🇷 TÜRKİYE TIR SİMÜLATÖRÜ<br>Hız: <span id="speed">0</span> km/s<br>Vites: <span id="gear">N</span></div>
 <button id="camera">KAMERA DEĞİŞTİR</button>
 <div id="controls">
 <div class="group">
@@ -31,145 +32,88 @@ button{border:0;border-radius:12px;padding:14px;background:#182333;color:white;f
 <button class="control" id="gas">▲</button>
 </div>
 </div>
+<div id="error">3D motor yüklenemedi. İnternet bağlantını kontrol et.</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
+if(!window.THREE){
+ document.getElementById("error").style.display="block";
+}else{
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87ceeb);
 scene.fog=new THREE.Fog(0x87ceeb,60,220);
-
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.shadowMap.enabled=true;
-document.querySelector("#game").appendChild(renderer.domElement);
-
+document.getElementById("game").appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff,0x526b45,2));
 const sun=new THREE.DirectionalLight(0xffffff,2);
 sun.position.set(-20,40,-20);
 sun.castShadow=true;
 scene.add(sun);
-
-function material(color,metalness=0){
-return new THREE.MeshStandardMaterial({color,metalness,roughness:.7});
+function mat(c,m=0){return new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:.7})}
+function cube(p,x,y,z,w,h,d,c){
+const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o;
 }
-function cube(parent,x,y,z,w,h,d,color){
-const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));
-m.position.set(x,y,z);
-m.castShadow=true;
-m.receiveShadow=true;
-parent.add(m);
-return m;
-}
-
-// Arazi
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,600),material(0x568d43));
-ground.rotation.x=-Math.PI/2;
-ground.position.z=-100;
-ground.receiveShadow=true;
-scene.add(ground);
-
-// Asfalt yol
-const road=new THREE.Mesh(new THREE.PlaneGeometry(16,600),material(0x303238));
-road.rotation.x=-Math.PI/2;
-road.position.set(0,.03,-100);
-scene.add(road);
-
-for(const x of [-7.8,7.8]){
-cube(scene,x,.06,-100,.18,.08,600,0xffffff);
-}
+// Zemin
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,600),mat(0x568d43));
+ground.rotation.x=-Math.PI/2;ground.position.z=-100;ground.receiveShadow=true;scene.add(ground);
+// Yol
+const road=new THREE.Mesh(new THREE.PlaneGeometry(16,600),mat(0x303238));
+road.rotation.x=-Math.PI/2;road.position.set(0,.03,-100);scene.add(road);
+for(const x of [-7.8,7.8])cube(scene,x,.06,-100,.18,.08,600,0xffffff);
 const lines=[];
-for(let i=0;i<40;i++){
-lines.push(cube(scene,0,.08,-i*12,.18,.06,6,0xffffff));
-}
-
+for(let i=0;i<40;i++)lines.push(cube(scene,0,.08,-i*12,.18,.06,6,0xffffff));
 // Ağaçlar
 const trees=[];
 function tree(x,z){
 const g=new THREE.Group();
-const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.2,.3,2,8),material(0x704020));
-trunk.position.y=1;
-g.add(trunk);
-const top=new THREE.Mesh(new THREE.ConeGeometry(1.5,4,8),material(0x176b2b));
-top.position.y=3.5;
-g.add(top);
-g.position.set(x,0,z);
-scene.add(g);
-trees.push(g);
+const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.2,.3,2,8),mat(0x704020));
+trunk.position.y=1;g.add(trunk);
+const top=new THREE.Mesh(new THREE.ConeGeometry(1.5,4,8),mat(0x176b2b));
+top.position.y=3.5;g.add(top);
+g.position.set(x,0,z);scene.add(g);trees.push(g);
 }
-for(let i=0;i<45;i++){
-tree(-12,-i*12);
-tree(12,-i*12);
-}
-
+for(let i=0;i<45;i++){tree(-12,-i*12);tree(12,-i*12)}
 // Tır
-const truck=new THREE.Group();
-scene.add(truck);
-
-// Şasi
+const truck=new THREE.Group();scene.add(truck);
 cube(truck,0,1,0,2.4,.6,10,0x242424);
-
-// Beyaz dorse
+// Dorse
 cube(truck,0,3,3.3,2.9,4.1,6.8,0xf5f5f5);
 cube(truck,0,5.08,3.3,2.9,.15,6.8,0xd9d9d9);
-
-// Dorse arka kapısı
 cube(truck,0,3,6.75,2.7,3.8,.08,0xe5e5e5);
-
 // Kabin
 cube(truck,0,2.6,-3.4,2.8,2.8,3.2,0xffffff);
 cube(truck,0,4,-3.4,2.85,.25,3.3,0xeeeeee);
-
-// Camlar
 cube(truck,0,3.25,-5.02,2.3,1.15,.05,0x28465b);
 cube(truck,-1.42,3.2,-3.5,.06,1.15,1.7,0x28465b);
 cube(truck,1.42,3.2,-3.5,.06,1.15,1.7,0x28465b);
-
-// Ön tampon ve ızgara
+// Ön detaylar
 cube(truck,0,1.4,-5.2,2.9,.4,.35,0xcccccc);
 cube(truck,0,1.9,-5.25,.9,.5,.08,0x252525);
 cube(truck,-.95,1.9,-5.25,.5,.3,.08,0xffffcc);
 cube(truck,.95,1.9,-5.25,.5,.3,.08,0xffffcc);
-
 // Aynalar
-for(const side of [-1,1]){
-cube(truck,side*1.7,3.1,-4.3,.14,.15,.7,0x222222);
-cube(truck,side*1.8,3.1,-4.65,.28,.4,.12,0x333333);
+for(const s of [-1,1]){
+cube(truck,s*1.7,3.1,-4.3,.14,.15,.7,0x222222);
+cube(truck,s*1.8,3.1,-4.65,.28,.4,.12,0x333333);
 }
-
 // Tekerlekler
 const wheels=[];
 function wheel(x,z){
-const w=new THREE.Mesh(new THREE.CylinderGeometry(.72,.72,.42,24),material(0x111111));
-w.rotation.z=Math.PI/2;
-w.position.set(x,.8,z);
-w.castShadow=true;
-truck.add(w);
-wheels.push(w);
-const hub=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.45,16),material(0xaaaaaa,.7));
-hub.rotation.z=Math.PI/2;
-hub.position.copy(w.position);
-truck.add(hub);
+const w=new THREE.Mesh(new THREE.CylinderGeometry(.72,.72,.42,24),mat(0x111111));
+w.rotation.z=Math.PI/2;w.position.set(x,.8,z);w.castShadow=true;truck.add(w);wheels.push(w);
+const hub=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.45,16),mat(0xaaaaaa,.7));
+hub.rotation.z=Math.PI/2;hub.position.copy(w.position);truck.add(hub);
 }
-for(const z of [-4,0,4,5.5]){
-wheel(-1.5,z);
-wheel(1.5,z);
-}
-
-// Basit iç kabin detayları
-cube(truck,0,2,-2.5,.8,1,.8,0x303030);
-
-const steering=new THREE.Mesh(
-new THREE.TorusGeometry(.4,.06,8,24),material(0x111111)
-);
-steering.position.set(0,2.65,-4.1);
-truck.add(steering);
-
+for(const z of [-4,0,4,5.5]){wheel(-1.5,z);wheel(1.5,z)}
+// Direksiyon
+const steering=new THREE.Mesh(new THREE.TorusGeometry(.4,.06,8,24),mat(0x111111));
+steering.position.set(0,2.65,-4.1);truck.add(steering);
 // Kontroller
-let speed=0,gas=false,brake=false,left=false,right=false;
-let inside=false;
-let steer=0;
-
+let speed=0,gas=false,brake=false,left=false,right=false,inside=false;
 function hold(id,on,off){
 const el=document.getElementById(id);
 el.addEventListener("pointerdown",e=>{e.preventDefault();on()});
@@ -181,9 +125,7 @@ hold("gas",()=>gas=true,()=>gas=false);
 hold("brake",()=>brake=true,()=>brake=false);
 hold("left",()=>left=true,()=>left=false);
 hold("right",()=>right=true,()=>right=false);
-
 document.getElementById("camera").onclick=()=>inside=!inside;
-
 const target=new THREE.Vector3();
 function updateCamera(){
 let p,t;
@@ -194,51 +136,34 @@ t=truck.localToWorld(new THREE.Vector3(0,3,-20));
 p=truck.localToWorld(new THREE.Vector3(0,8,15));
 t=truck.localToWorld(new THREE.Vector3(0,2,-3));
 }
-camera.position.lerp(p,.12);
-target.lerp(t,.12);
-camera.lookAt(target);
+camera.position.lerp(p,.12);target.lerp(t,.12);camera.lookAt(target);
 }
-
 function animate(){
 requestAnimationFrame(animate);
-
 if(gas)speed=Math.min(speed+.08,100);
 else speed=Math.max(speed-.025,0);
 if(brake)speed=Math.max(speed-.25,0);
-
-steer=(left?1:0)-(right?1:0);
+const steer=(left?1:0)-(right?1:0);
 if(speed>0){
 truck.rotation.y+=steer*.012*(speed/50);
 truck.position.x+=Math.sin(truck.rotation.y)*speed*.0015;
 truck.position.x=THREE.MathUtils.clamp(truck.position.x,-4.5,4.5);
 }
-
 steering.rotation.z=steer*.6;
 wheels.forEach(w=>w.rotation.x-=speed*.012);
-
-lines.forEach(m=>{
-m.position.z+=speed*.12;
-if(m.position.z>10)m.position.z-=480;
-});
-trees.forEach(t=>{
-t.position.z+=speed*.12;
-if(t.position.z>15)t.position.z-=540;
-});
-
+lines.forEach(m=>{m.position.z+=speed*.12;if(m.position.z>10)m.position.z-=480});
+trees.forEach(t=>{t.position.z+=speed*.12;if(t.position.z>15)t.position.z-=540});
 updateCamera();
 document.getElementById("speed").textContent=Math.round(speed);
+document.getElementById("gear").textContent=speed<1?"N":speed<25?"1":speed<50?"2":speed<75?"3":"4";
 renderer.render(scene,camera);
 }
-
-camera.position.set(0,8,15);
-truck.position.set(0,0,0);
-animate();
-
+camera.position.set(0,8,15);truck.position.set(0,0,0);animate();
 window.addEventListener("resize",()=>{
 camera.aspect=innerWidth/innerHeight;
-camera.updateProjectionMatrix();
-renderer.setSize(innerWidth,innerHeight);
+camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
 });
+}
 </script>
 </body>
 </html>
