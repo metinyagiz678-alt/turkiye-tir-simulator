@@ -3,425 +3,241 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Türkiye Tır Simülatörü</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Türkiye Tır Simülatörü 3D</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial;touch-action:none}
+body{margin:0;overflow:hidden;font-family:Arial;background:#87ceeb}
 #game{position:fixed;inset:0}
-button,select{border:0;border-radius:10px;padding:11px;background:#17232ddd;color:white;font-weight:bold;font-size:14px}
-button:active{background:#1688d4}
-#hud{position:fixed;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:5px;pointer-events:none}
-.panel{background:#101c;color:white;padding:9px;border-radius:10px;font-weight:bold;font-size:12px}
-#menu{position:fixed;top:65px;left:8px;width:185px;background:#101d;padding:10px;border-radius:12px;color:white}
-#citySelect{width:100%;margin-bottom:7px}
-#destination{font-size:12px;margin-top:7px}
-#camera{position:fixed;top:8px;right:8px;transform:translateY(48px)}
-#signals{position:fixed;top:165px;right:8px;display:flex;flex-direction:column;gap:7px}
-#controls{position:fixed;bottom:12px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:8px}
-#wheel{width:112px;height:112px;border:7px solid #ddd;border-radius:50%;background:#202a;display:grid;place-items:center;color:white;font-size:34px;touch-action:none}
-.pedal{width:65px;height:75px}
-#message{position:fixed;bottom:145px;left:50%;transform:translateX(-50%);background:#111d;color:white;padding:8px 12px;border-radius:9px;font-size:11px;white-space:nowrap}
-#signalState{position:fixed;top:220px;right:10px;color:#fff;background:#101c;padding:7px;border-radius:8px;font-size:12px}
-@media(max-width:500px){.panel{font-size:10px;padding:7px}#menu{width:165px}}
+#hud{position:absolute;top:12px;left:12px;background:#111c;color:white;padding:12px;border-radius:12px;z-index:2;font-weight:bold}
+button{border:0;border-radius:12px;padding:14px;background:#182333;color:white;font-size:20px;font-weight:bold;touch-action:none}
+#camera{position:absolute;right:12px;top:12px;z-index:3;background:white;color:#111;font-size:15px}
+#controls{position:absolute;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:0 15px;z-index:3}
+.group{display:flex;gap:10px;align-items:end}
+.control{width:65px;height:65px;border-radius:50%}
 </style>
 </head>
 <body>
 <div id="game"></div>
-
-<div id="hud">
- <div class="panel">🇹🇷 TÜRKİYE TIR</div>
- <div class="panel">Hız: <span id="speed">0</span> km/h</div>
- <div class="panel">Vites: <span id="gear">N</span></div>
-</div>
-
-<div id="menu">
- <b>🗺️ HEDEF ŞEHİR</b>
- <select id="citySelect">
-  <option value="">Şehir seç</option>
- </select>
- <button onclick="selectCity()" style="width:100%">HEDEFİ SEÇ</button>
- <div id="destination">Başlangıç: Ankara</div>
-</div>
-
-<button id="camera" onclick="changeCamera()">📷 Dış Kamera</button>
-
-<div id="signals">
- <button id="leftSignal" onclick="toggleSignal(-1)">⬅ SOL SİNYAL</button>
- <button id="rightSignal" onclick="toggleSignal(1)">SAĞ SİNYAL ➡</button>
- <button onclick="toggleHazard()">⚠️ DÖRTLÜLER</button>
-</div>
-
-<div id="signalState">Sinyal: Kapalı</div>
-
+<div id="hud">🇹🇷 TÜRKİYE TIR SİMÜLATÖRÜ<br>Hız: <span id="speed">0</span> km/s</div>
+<button id="camera">KAMERA DEĞİŞTİR</button>
 <div id="controls">
- <div>
-  <div id="wheel">↔</div>
-  <div style="color:white;text-align:center;font-size:11px;margin-top:5px">DİREKSİYON</div>
- </div>
- <div style="display:flex;gap:7px;align-items:end">
-  <button class="pedal" id="brake">FREN</button>
-  <button class="pedal" id="gas">GAZ</button>
- </div>
+<div class="group">
+<button class="control" id="left">◀</button>
+<button class="control" id="right">▶</button>
 </div>
-<div id="message">Analog direksiyon ile tırı kontrol et</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+<div class="group">
+<button class="control" id="brake">■</button>
+<button class="control" id="gas">▲</button>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
-if(typeof THREE==="undefined"){
- document.getElementById("message").textContent="3D motor yüklenemedi. İnternet bağlantını kontrol et.";
- throw new Error("Three.js yüklenemedi");
-}
-
-// SAHNE
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87ceeb);
-scene.fog=new THREE.Fog(0x87ceeb,80,240);
+scene.fog=new THREE.Fog(0x87ceeb,60,220);
 
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,600);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.shadowMap.enabled=true;
-document.getElementById("game").appendChild(renderer.domElement);
+document.querySelector("#game").appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffffff,0x64734c,2));
+scene.add(new THREE.HemisphereLight(0xffffff,0x526b45,2));
 const sun=new THREE.DirectionalLight(0xffffff,2);
-sun.position.set(-30,60,-20);
+sun.position.set(-20,40,-20);
 sun.castShadow=true;
 scene.add(sun);
 
-// MALZEMELER
-const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
-const white=mat(0xf2f2f2);
-const black=mat(0x17191c);
-const rubber=mat(0x101010);
-const glass=new THREE.MeshStandardMaterial({color:0x284c60,metalness:.2,roughness:.2});
-const roadmat=mat(0x33363a);
-const green=mat(0x387c35);
-const yellow=mat(0xffd21c);
-const red=mat(0xff2222);
-
-function cube(parent,w,h,d,material,x,y,z){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
- m.position.set(x,y,z);
- m.castShadow=true;
- m.receiveShadow=true;
- parent.add(m);
- return m;
+function material(color,metalness=0){
+return new THREE.MeshStandardMaterial({color,metalness,roughness:.7});
+}
+function cube(parent,x,y,z,w,h,d,color){
+const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));
+m.position.set(x,y,z);
+m.castShadow=true;
+m.receiveShadow=true;
+parent.add(m);
+return m;
 }
 
-// ZEMİN VE YOL
-cube(scene,500,.2,500,green,0,-.25,0);
-cube(scene,14,.15,500,roadmat,0,-.1,0);
+// Arazi
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,600),material(0x568d43));
+ground.rotation.x=-Math.PI/2;
+ground.position.z=-100;
+ground.receiveShadow=true;
+scene.add(ground);
 
-const roadMarks=[];
+// Asfalt yol
+const road=new THREE.Mesh(new THREE.PlaneGeometry(16,600),material(0x303238));
+road.rotation.x=-Math.PI/2;
+road.position.set(0,.03,-100);
+scene.add(road);
+
+for(const x of [-7.8,7.8]){
+cube(scene,x,.06,-100,.18,.08,600,0xffffff);
+}
+const lines=[];
 for(let i=0;i<40;i++){
- roadMarks.push(cube(scene,.16,.03,4,mat(0xffffff),0,.01,-190+i*10));
+lines.push(cube(scene,0,.08,-i*12,.18,.06,6,0xffffff));
 }
-for(const x of [-7.1,7.1])cube(scene,.12,.04,500,mat(0xffffff),x,.02,0);
 
-// AĞAÇLAR
+// Ağaçlar
 const trees=[];
-function createTree(x,z){
- const g=new THREE.Group();
- cube(g,.35,2,.35,mat(0x79502c),0,1,0);
- const top=new THREE.Mesh(new THREE.ConeGeometry(1.4,3.5,8),green);
- top.position.y=3.3;
- top.castShadow=true;
- g.add(top);
- g.position.set(x,0,z);
- scene.add(g);
- trees.push(g);
+function tree(x,z){
+const g=new THREE.Group();
+const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.2,.3,2,8),material(0x704020));
+trunk.position.y=1;
+g.add(trunk);
+const top=new THREE.Mesh(new THREE.ConeGeometry(1.5,4,8),material(0x176b2b));
+top.position.y=3.5;
+g.add(top);
+g.position.set(x,0,z);
+scene.add(g);
+trees.push(g);
 }
 for(let i=0;i<45;i++){
- const z=-200+i*9;
- createTree(-12,z);
- createTree(12,z);
+tree(-12,-i*12);
+tree(12,-i*12);
 }
 
-// TIR
+// Tır
 const truck=new THREE.Group();
 scene.add(truck);
 
-// ŞASİ
-cube(truck,2.5,.5,10,black,0,1,-2.5);
+// Şasi
+cube(truck,0,1,0,2.4,.6,10,0x242424);
 
-// DORSE
-cube(truck,2.48,3.5,7.8,white,0,3.15,-6.5);
-cube(truck,2.5,.12,7.9,black,0,1.35,-6.5);
-cube(truck,2.5,.12,.12,black,0,5,-10.43);
+// Beyaz dorse
+cube(truck,0,3,3.3,2.9,4.1,6.8,0xf5f5f5);
+cube(truck,0,5.08,3.3,2.9,.15,6.8,0xd9d9d9);
 
-// DORSE KAPILARI
-cube(truck,1.15,3.3,.08,mat(0xe1e1e1),-.62,3.15,-10.43);
-cube(truck,1.15,3.3,.08,mat(0xe1e1e1),.62,3.15,-10.43);
+// Dorse arka kapısı
+cube(truck,0,3,6.75,2.7,3.8,.08,0xe5e5e5);
 
-// KABİN
-cube(truck,2.55,2.8,2.7,white,0,2.8,1.8);
-cube(truck,2.3,.5,1.1,white,0,1.25,2.5);
+// Kabin
+cube(truck,0,2.6,-3.4,2.8,2.8,3.2,0xffffff);
+cube(truck,0,4,-3.4,2.85,.25,3.3,0xeeeeee);
 
-// ÖN CAM
-cube(truck,2.2,1.05,.06,glass,0,3.35,3.17);
-cube(truck,.1,1.15,.08,black,-1.15,3.35,3.18);
-cube(truck,.1,1.15,.08,black,1.15,3.35,3.18);
+// Camlar
+cube(truck,0,3.25,-5.02,2.3,1.15,.05,0x28465b);
+cube(truck,-1.42,3.2,-3.5,.06,1.15,1.7,0x28465b);
+cube(truck,1.42,3.2,-3.5,.06,1.15,1.7,0x28465b);
 
-// YAN CAMLAR
-cube(truck,.06,.95,1.1,glass,-1.29,3.35,1.9);
-cube(truck,.06,.95,1.1,glass,1.29,3.35,1.9);
+// Ön tampon ve ızgara
+cube(truck,0,1.4,-5.2,2.9,.4,.35,0xcccccc);
+cube(truck,0,1.9,-5.25,.9,.5,.08,0x252525);
+cube(truck,-.95,1.9,-5.25,.5,.3,.08,0xffffcc);
+cube(truck,.95,1.9,-5.25,.5,.3,.08,0xffffcc);
 
-// TAMPON, FAR VE PANJUR
-cube(truck,2.3,.25,.3,black,0,1.2,3.25);
-cube(truck,1.1,.55,.08,black,0,2.2,3.2);
-for(let y=2;y<2.5;y+=.12)cube(truck,1,.025,.03,mat(0x999999),0,y,3.25);
-
-const signalLights={left:[],right:[]};
-for(const x of [-.9,.9]){
- cube(truck,.48,.28,.12,mat(0xffffcc),x,1.7,3.2);
- cube(truck,.35,.25,.12,red,x,1.2,-10.48);
- const lamp=cube(truck,.22,.18,.12,yellow,x*1.1,1.8,3.28);
- signalLights[x<0?"left":"right"].push(lamp);
-}
-
-// KABİN İÇİ GÖSTERGE PANELİ
-cube(truck,2.15,.55,.65,black,0,2.05,2.45);
-cube(truck,1.05,.32,.04,mat(0x173c49),0,2.48,2.65);
-cube(truck,.48,.42,.05,mat(0x182b38),0,2.15,2.8);
-
-// DİREKSİYON
-const steeringWheel=new THREE.Mesh(
- new THREE.TorusGeometry(.38,.055,12,32),black
-);
-steeringWheel.position.set(0,2.65,2.25);
-truck.add(steeringWheel);
-cube(truck,.25,.25,.12,mat(0x555555),0,2.65,2.25);
-
-// KOLTUK
-cube(truck,.9,.25,.8,black,0,1.7,.5);
-cube(truck,.9,1.3,.25,black,0,2.3,.1);
-
-// SÜRÜCÜ KAFASI
-const driverHead=new THREE.Group();
-const head=new THREE.Mesh(new THREE.SphereGeometry(.25,16,16),mat(0xc28a60));
-head.position.y=0;
-driverHead.add(head);
-const hair=new THREE.Mesh(new THREE.SphereGeometry(.26,16,16),black);
-hair.position.y=.12;
-driverHead.add(hair);
-driverHead.position.set(0,3.35,.6);
-truck.add(driverHead);
-
-// DİKİZ AYNALARI
+// Aynalar
 for(const side of [-1,1]){
- cube(truck,.48,.65,.12,black,side*1.55,3.65,2.1);
- cube(truck,.4,.55,.08,glass,side*1.55,3.65,2.17);
+cube(truck,side*1.7,3.1,-4.3,.14,.15,.7,0x222222);
+cube(truck,side*1.8,3.1,-4.65,.28,.4,.12,0x333333);
 }
 
-// TEKERLEKLER
+// Tekerlekler
 const wheels=[];
-function wheel(x,y,z){
- const w=new THREE.Mesh(new THREE.CylinderGeometry(.58,.58,.35,24),rubber);
- w.rotation.z=Math.PI/2;
- w.position.set(x,y,z);
- w.castShadow=true;
- truck.add(w);
- wheels.push(w);
- const hub=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.37,16),mat(0xaaaaaa));
- hub.rotation.z=Math.PI/2;
- hub.position.copy(w.position);
- truck.add(hub);
+function wheel(x,z){
+const w=new THREE.Mesh(new THREE.CylinderGeometry(.72,.72,.42,24),material(0x111111));
+w.rotation.z=Math.PI/2;
+w.position.set(x,.8,z);
+w.castShadow=true;
+truck.add(w);
+wheels.push(w);
+const hub=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.45,16),material(0xaaaaaa,.7));
+hub.rotation.z=Math.PI/2;
+hub.position.copy(w.position);
+truck.add(hub);
 }
-for(const z of [2,-1,-5,-9]){
- for(const x of [-1.35,1.35]){
-  wheel(x,.72,z);
-  if(z===-5||z===-9)wheel(x*1.12,.72,z-.65);
- }
+for(const z of [-4,0,4,5.5]){
+wheel(-1.5,z);
+wheel(1.5,z);
 }
 
-// ŞEHİRLER
-const cities=[
-"Adana","Adıyaman","Afyonkarahisar","Ağrı","Amasya",
-"Ankara","Antalya","Artvin","Aydın","Balıkesir",
-"Bilecik","Bingöl","Bitlis","Bolu","Burdur",
-"Bursa","Çanakkale","Çankırı","Çorum","Denizli",
-"Diyarbakır","Edirne","Elazığ","Erzincan","Erzurum",
-"Eskişehir","Gaziantep","Giresun","Gümüşhane","Hakkari",
-"Hatay","Isparta","Mersin","İstanbul","İzmir",
-"Kars","Kastamonu","Kayseri","Kırklareli","Kırşehir",
-"Kocaeli","Konya","Kütahya","Malatya","Manisa",
-"Kahramanmaraş","Mardin","Muğla","Muş","Nevşehir",
-"Niğde","Ordu","Rize","Sakarya","Samsun",
-"Siirt","Sinop","Sivas","Tekirdağ","Tokat",
-"Trabzon","Tunceli","Şanlıurfa","Uşak","Van",
-"Yozgat","Zonguldak","Aksaray","Bayburt","Karaman",
-"Kırıkkale","Batman","Şırnak","Bartın","Ardahan",
-"Iğdır","Yalova","Karabük","Kilis","Osmaniye",
-"Düzce"
-];
+// Basit iç kabin detayları
+cube(truck,0,2,-2.5,.8,1,.8,0x303030);
 
-const citySelect=document.getElementById("citySelect");
-cities.forEach(city=>{
- const option=document.createElement("option");
- option.value=city;
- option.textContent=city;
- citySelect.appendChild(option);
-});
+const steering=new THREE.Mesh(
+new THREE.TorusGeometry(.4,.06,8,24),material(0x111111)
+);
+steering.position.set(0,2.65,-4.1);
+truck.add(steering);
 
-let destination="Ankara";
-function selectCity(){
- if(!citySelect.value){
-  alert("Lütfen hedef şehir seç!");
-  return;
- }
- destination=citySelect.value;
- document.getElementById("destination").textContent="Hedef: "+destination;
-}
-
-// KONTROLLER
-let speed=0,gas=0,brake=0,steer=0;
+// Kontroller
+let speed=0,gas=false,brake=false,left=false,right=false;
 let inside=false;
-let signal=0,hazard=false,lookSide=0;
-let blink=false,blinkTimer=0;
+let steer=0;
 
-function changeCamera(){
- inside=!inside;
- document.getElementById("camera").textContent=
- inside?"📷 İç Kamera":"📷 Dış Kamera";
+function hold(id,on,off){
+const el=document.getElementById(id);
+el.addEventListener("pointerdown",e=>{e.preventDefault();on()});
+el.addEventListener("pointerup",off);
+el.addEventListener("pointerleave",off);
+el.addEventListener("pointercancel",off);
+}
+hold("gas",()=>gas=true,()=>gas=false);
+hold("brake",()=>brake=true,()=>brake=false);
+hold("left",()=>left=true,()=>left=false);
+hold("right",()=>right=true,()=>right=false);
+
+document.getElementById("camera").onclick=()=>inside=!inside;
+
+const target=new THREE.Vector3();
+function updateCamera(){
+let p,t;
+if(inside){
+p=truck.localToWorld(new THREE.Vector3(0,3.2,-4.2));
+t=truck.localToWorld(new THREE.Vector3(0,3,-20));
+}else{
+p=truck.localToWorld(new THREE.Vector3(0,8,15));
+t=truck.localToWorld(new THREE.Vector3(0,2,-3));
+}
+camera.position.lerp(p,.12);
+target.lerp(t,.12);
+camera.lookAt(target);
 }
 
-function toggleSignal(direction){
- signal=signal===direction?0:direction;
- hazard=false;
- lookSide=signal;
- updateSignalText();
-}
-
-function toggleHazard(){
- hazard=!hazard;
- signal=0;
- lookSide=0;
- updateSignalText();
-}
-
-function updateSignalText(){
- let text="Sinyal: Kapalı";
- if(signal===-1)text="⬅ Sol sinyal açık";
- if(signal===1)text="Sağ sinyal açık ➡";
- if(hazard)text="⚠️ Dörtlüler açık";
- document.getElementById("signalState").textContent=text;
-}
-
-const wheelControl=document.getElementById("wheel");
-function steerFrom(e){
- const r=wheelControl.getBoundingClientRect();
- const x=(e.clientX-r.left)/r.width;
- steer=Math.max(-1,Math.min(1,(x-.5)*2));
- steeringWheel.rotation.z=-steer*.7;
-}
-wheelControl.addEventListener("pointerdown",e=>{
- wheelControl.setPointerCapture(e.pointerId);
- steerFrom(e);
-});
-wheelControl.addEventListener("pointermove",e=>{
- if(e.buttons)steerFrom(e);
-});
-function releaseSteer(){
- steer=0;
- steeringWheel.rotation.z=0;
-}
-wheelControl.addEventListener("pointerup",releaseSteer);
-wheelControl.addEventListener("pointercancel",releaseSteer);
-
-function hold(id,fn){
- const el=document.getElementById(id);
- el.addEventListener("pointerdown",e=>{
-  e.preventDefault();
-  el.setPointerCapture(e.pointerId);
-  fn(1);
- });
- el.addEventListener("pointerup",()=>fn(0));
- el.addEventListener("pointercancel",()=>fn(0));
- el.addEventListener("lostpointercapture",()=>fn(0));
-}
-hold("gas",v=>gas=v);
-hold("brake",v=>brake=v);
-
-// OYUN DÖNGÜSÜ
-let last=performance.now();
-
-function animate(now){
- requestAnimationFrame(animate);
- const dt=Math.min((now-last)/1000,.04);
- last=now;
-
- if(gas)speed+=22*dt;
- else speed-=3*dt;
- if(brake)speed-=45*dt;
- speed=Math.max(0,Math.min(130,speed));
-
- truck.rotation.y-=steer*speed*.0008;
- truck.position.x-=Math.sin(truck.rotation.y)*speed*.018*dt;
- truck.position.x=Math.max(-4.5,Math.min(4.5,truck.position.x));
-
- const movement=speed*.13*dt;
- roadMarks.forEach(m=>{
-  m.position.z-=movement;
-  if(m.position.z < -190)m.position.z+=400;
- });
- trees.forEach(t=>{
-  t.position.z-=movement;
-  if(t.position.z < -210)t.position.z+=405;
- });
- wheels.forEach(w=>w.rotation.x+=speed*.006*dt);
-
- // SİNYAL LAMBALARI
- blinkTimer+=dt;
- if(blinkTimer>.45){
-  blink=!blink;
-  blinkTimer=0;
- }
- signalLights.left.forEach(l=>l.material=(
-  (signal===-1||hazard)&&blink?yellow:black
- ));
- signalLights.right.forEach(l=>l.material=(
-  (signal===1||hazard)&&blink?yellow:black
- ));
-
- // SÜRÜCÜNÜN BAKIŞ YÖNÜ
- driverHead.rotation.y=THREE.MathUtils.lerp(
-  driverHead.rotation.y,lookSide*.8,.08
- );
-
- // KAMERA
- if(inside){
-  const pos=new THREE.Vector3(0,4.05,2.35);
-  truck.localToWorld(pos);
-  camera.position.copy(pos);
-
-  const target=new THREE.Vector3(lookSide*8,3.5,25);
-  truck.localToWorld(target);
-  camera.lookAt(target);
- }else{
-  const pos=new THREE.Vector3(0,7,-17);
-  truck.localToWorld(pos);
-  camera.position.lerp(pos,.12);
-
-  const target=new THREE.Vector3(lookSide*5,2,0);
-  truck.localToWorld(target);
-  camera.lookAt(target);
- }
-
- document.getElementById("speed").textContent=Math.round(speed);
- document.getElementById("gear").textContent=
- speed<1?"N":speed<25?"1":speed<45?"2":speed<70?"3":"4";
-
- renderer.render(scene,camera);
-}
+function animate(){
 requestAnimationFrame(animate);
 
-addEventListener("resize",()=>{
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);
+if(gas)speed=Math.min(speed+.08,100);
+else speed=Math.max(speed-.025,0);
+if(brake)speed=Math.max(speed-.25,0);
+
+steer=(left?1:0)-(right?1:0);
+if(speed>0){
+truck.rotation.y+=steer*.012*(speed/50);
+truck.position.x+=Math.sin(truck.rotation.y)*speed*.0015;
+truck.position.x=THREE.MathUtils.clamp(truck.position.x,-4.5,4.5);
+}
+
+steering.rotation.z=steer*.6;
+wheels.forEach(w=>w.rotation.x-=speed*.012);
+
+lines.forEach(m=>{
+m.position.z+=speed*.12;
+if(m.position.z>10)m.position.z-=480;
+});
+trees.forEach(t=>{
+t.position.z+=speed*.12;
+if(t.position.z>15)t.position.z-=540;
+});
+
+updateCamera();
+document.getElementById("speed").textContent=Math.round(speed);
+renderer.render(scene,camera);
+}
+
+camera.position.set(0,8,15);
+truck.position.set(0,0,0);
+animate();
+
+window.addEventListener("resize",()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
 });
 </script>
 </body>
