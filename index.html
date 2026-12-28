@@ -318,3 +318,40 @@ addEventListener("resize",()=>{
 </script>
 </body>
 </html>
+let gear=1,speed=0,steering=0,gasPressed=false,brakePressed=false;
+// YENİ YOL VE ZEMİN
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(500, 2000),
+  mat(0x47783b)
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.2;
+scene.add(ground);
+
+const asphalt = new THREE.Mesh(
+  new THREE.PlaneGeometry(22, 2000),
+  mat(0x292d32)
+);
+asphalt.rotation.x = -Math.PI / 2;
+asphalt.position.y = 0.02;
+scene.add(asphalt);
+
+// Yol çizgileri
+function roadLine(x, width, color, z, length) {
+  const line = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, length),
+    mat(color)
+  );
+  line.rotation.x = -Math.PI / 2;
+  line.position.set(x, 0.045, z);
+  scene.add(line);
+}
+
+roadLine(-10.5, .2, 0xffffff, 0, 2000);
+roadLine(10.5, .2, 0xffffff, 0, 2000);
+roadLine(0, .35, 0xe5d7a0, 0, 2000);
+
+for (let z = -990; z < 1000; z += 12) {
+  roadLine(-5.5, .14, 0xffffff, z, 5);
+  roadLine(5.5, .14, 0xffffff, z, 5);
+}
